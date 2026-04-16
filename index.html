@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Three.js Box Room</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+        }
+        #info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 15px;
+            border-radius: 5px;
+            pointer-events: none;
+        }
+        #info h1 {
+            font-size: 18px;
+            margin-bottom: 5px;
+        }
+        #info p {
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <h1>Three.js Box Room</h1>
+        <p>Drag to look around • Scroll to zoom</p>
+    </div>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // Scene setup
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1a1a2e);
+
+        // Camera setup
+        const camera = new THREE.PerspectiveCamera(
+            75,
+            window.innerWidth / window.innerHeight,
+            0.1,
+            1000
+        );
+        camera.position.set(0, 1.6, 0); // Eye level position
+
+        // Renderer setup
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        // Orbit controls
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2; // Prevent going below floor
+        controls.minDistance = 1;
+        controls.maxDistance = 10;
+
+        // Room dimensions
+        const roomWidth = 8;
+        const roomHeight = 4;
+        const roomDepth = 8;
+
+        // Create room walls
+        function createRoom() {
+            const roomGroup = new THREE.Group();
+
+            // Wall materials
+            const wallMaterial = new THREE.MeshStandardMaterial({
+                color: 0x8b7355,
+                side: THREE.BackSide
+            });
+
+            // Floor
+            const floorGeometry = new THREE.PlaneGeometry(roomWidth, roomDepth);
+            const floorMaterial = new THREE.MeshStandardMaterial({
+                color: 0x4a4a4a,
+                roughness: 0.8
+            });
+            const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+            floor.rotation.x = -Math.PI / 2;
+            floor.receiveShadow = true;
+            roomGroup.add(floor);
+
+            // Ceiling
+            const ceiling = new THREE.Mesh(floorGeometry, wallMaterial);
+            ceiling.rotation.x = Math.PI / 2;
+            ceiling.position.y = roomHeight;
+            roomGroup.add(ceiling);
+
+            // Back wall
+            const backWallGeometry = new THREE.PlaneGeometry(roomWidth, roomHeight);
+            const backWall = new THREE.Mesh(backWallGeometry, wallMaterial);
+            backWall.position.z = -roomDepth / 2;
+            backWall.receiveShadow = true;
+            roomGroup.add(backWall);
+
+            // Front wall
+            const frontWall = new THREE.Mesh(backWallGeometry, wallMaterial);
+            frontWall.position.z = roomDepth / 2;
+            frontWall.receiveShadow = true;
+            roomGroup.add(frontWall);
+
+            // Left wall
+            const leftWallGeometry = new THREE.PlaneGeometry(roomDepth, roomHeight);
+            const leftWall = new THREE.Mesh(leftWallGeometry, wallMaterial);
+            leftWall.rotation.y = Math.PI / 2;
+            leftWall.position.x = -roomWidth / 2;
+            leftWall.receiveShadow = true;
+            roomGroup.add(leftWall);
+
+            // Right wall
+            const rightWall = new THREE.Mesh(leftWallGeometry, wallMaterial);
+            rightWall.rotation.y = -Math.PI / 2;
+            rightWall.position.x = roomWidth / 2;
+            rightWall.receiveShadow = true;
+            roomGroup.add(rightWall);
+
+            return roomGroup;
+        }
+
+        // Create picture frame
+        function createPictureFrame(width, height) {
+            const frameGroup = new THREE.Group();
+
+            // Frame
+            const frameGeometry = new THREE.BoxGeometry(width + 0.1, height + 0.1, 0.05);
+            const frameMaterial = new THREE.MeshStandardMaterial({
+                color: 0x8b4513,
+                roughness: 0.3
+            });
+            const frame = new THREE.Mesh(frameGeometry, frameMaterial);
+            frame.castShadow = true;
+            frame.receiveShadow = true;
+            frameGroup.add(frame);
+
+            // Picture canvas
+            const canvasGeometry = new THREE.PlaneGeometry(width, height);
+            const canvasMaterial = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                roughness: 0.9
+            });
+            const canvas = new THREE.Mesh(canvasGeometry, canvasMaterial);
+            canvas.position.z = 0.03;
+            canvasGroup.add(canvas);
+
+            return frameGroup;
+        }
+
+        // Create canvas for picture
+        let canvasGroup = new THREE.Group();
+
+        // Add pictures to walls
+        function addPictures() {
+            const pictureWidth = 2;
+            const pictureHeight = 1.5;
+            const pictureDepth = 0.02;
+
+            // Back wall - Picture 1
+            const picture1 = createPictureFrame(pictureWidth, pictureHeight);
+            picture1.position.set(0, 1.5, -roomDepth / 2 + 0.5);
+            picture1.rotation.y = 0;
+            scene.add(picture1);
+
+            // Front wall - Picture 2
+            const picture2 = createPictureFrame(pictureWidth, pictureHeight);
+            picture2.position.set(0, 1.5, roomDepth / 2 - 0.5);
+            picture2.rotation.y = Math.PI;
+            scene.add(picture2);
+
+            // Left wall - Picture 3
+            const picture3 = createPictureFrame(pictureWidth, pictureHeight);
+            picture3.position.set(-roomWidth / 2 + 0.5, 1.5, 0);
+            picture3.rotation.y = Math.PI / 2;
+            scene.add(picture3);
+
+            // Right wall - Picture 4
+            const picture4 = createPictureFrame(pictureWidth, pictureHeight);
+            picture4.position.set(roomWidth / 2 - 0.5, 1.5, 0);
+            picture4.rotation.y = -Math.PI / 2;
+            scene.add(picture4);
+        }
+
+        // Lighting
+        function setupLighting() {
+            // Ambient light
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+            scene.add(ambientLight);
+
+            // Main directional light
+            const mainLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            mainLight.position.set(5, 8, 5);
+            mainLight.castShadow = true;
+            mainLight.shadow.mapSize.width = 2048;
+            mainLight.shadow.mapSize.height = 2048;
+            mainLight.shadow.camera.near = 0.5;
+            mainLight.shadow.camera.far = 25;
+            mainLight.shadow.camera.left = -10;
+            mainLight.shadow.camera.right = 10;
+            mainLight.shadow.camera.top = 10;
+            mainLight.shadow.camera.bottom = -10;
+            scene.add(mainLight);
+
+            // Fill light
+            const fillLight = new THREE.DirectionalLight(0x8888ff, 0.3);
+            fillLight.position.set(-5, 4, -5);
+            scene.add(fillLight);
+        }
+
+        // Create the scene
+        const room = createRoom();
+        scene.add(room);
+
+        addPictures();
+        setupLighting();
+
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Start animation
+        animate();
+    </script>
+</body>
+</html>
