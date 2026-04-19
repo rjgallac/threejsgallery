@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Voronoi Diagram</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+        }
+        #info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 15px;
+            border-radius: 5px;
+            pointer-events: none;
+        }
+        #info h1 {
+            font-size: 18px;
+            margin-bottom: 5px;
+        }
+        #info p {
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <h1>Simple Voronoi Diagram</h1>
+        <p>Interactive 2D Voronoi tessellation</p>
+    </div>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+    <script type="module">
+        import * as THREE from 'three';
+        import { VoronoiShaderMaterial } from 'three/addons/shaders/VoronoiShaderMaterial.js';
+
+        // Scene setup
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1a1a2e);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 30, 30);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        // Controls
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.5;
+
+        // Voronoi shader material
+        const voronoiMaterial = new VoronoiShaderMaterial({
+            side: THREE.DoubleSide,
+            uniforms: {
+                time: { value: 0 },
+                resolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+                mouse: { value: new THREE.Vector2(0.5, 0.5) },
+                seed: { value: Math.random() * 1000 }
+            }
+        });
+
+        // Create plane with Voronoi shader
+        const geometry = new THREE.PlaneGeometry(30, 30);
+        const plane = new THREE.Mesh(geometry, voronoiMaterial);
+        plane.rotation.x = -Math.PI / 2;
+        scene.add(plane);
+
+        // Add grid helper
+        const gridHelper = new THREE.GridHelper(30, 30, 0x444466, 0x222244);
+        gridHelper.position.y = 0.01;
+        scene.add(gridHelper);
+
+        // Animation loop
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            const time = clock.getElapsedTime();
+            voronoiMaterial.uniforms.time.value = time;
+            
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            voronoiMaterial.uniforms.resolution.value.set(window.innerWidth, window.innerHeight);
+        });
+
+        // Handle mouse movement
+        window.addEventListener('mousemove', (event) => {
+            voronoiMaterial.uniforms.mouse.value.set(
+                event.clientX / window.innerWidth,
+                1.0 - event.clientY / window.innerHeight
+            );
+        });
+
+        // Stop auto-rotation on user interaction
+        controls.addEventListener('start', () => {
+            controls.autoRotate = false;
+        });
+    </script>
+</body>
+</html>

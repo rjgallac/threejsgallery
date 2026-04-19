@@ -36,7 +36,7 @@
 <body>
     <div id="info">
         <h1>Three.js Box Room</h1>
-        <p>Drag to look around • Scroll to zoom</p>
+        <p>Click to start • WASD/Arrows to move • Mouse to look</p>
     </div>
     <script type="importmap">
     {
@@ -48,7 +48,7 @@
     </script>
     <script type="module">
         import * as THREE from 'three';
-        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
         // Scene setup
         const scene = new THREE.Scene();
@@ -70,18 +70,83 @@
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         document.body.appendChild(renderer.domElement);
 
-        // Orbit controls
-        const controls = new OrbitControls(camera, renderer.domElement);
-        controls.enableDamping = true;
-        controls.dampingFactor = 0.05;
-        controls.maxPolarAngle = Math.PI / 2; // Prevent going below floor
-        controls.minDistance = 1;
-        controls.maxDistance = 10;
+        // Pointer lock controls for first-person movement
+        const controls = new PointerLockControls(camera, document.body);
+
+        // Movement variables
+        const moveSpeed = 0.15;
+        const velocity = new THREE.Vector3();
+        const direction = new THREE.Vector3();
+        let moveForward = false;
+        let moveBackward = false;
+        let moveLeft = false;
+        let moveRight = false;
+
+        // Event listeners for movement
+        const onKeyDown = (event) => {
+            switch (event.code) {
+                case 'ArrowUp':
+                case 'KeyW':
+                    moveForward = true;
+                    break;
+                case 'ArrowLeft':
+                case 'KeyA':
+                    moveLeft = true;
+                    break;
+                case 'ArrowDown':
+                case 'KeyS':
+                    moveBackward = true;
+                    break;
+                case 'ArrowRight':
+                case 'KeyD':
+                    moveRight = true;
+                    break;
+            }
+        };
+
+        const onKeyUp = (event) => {
+            switch (event.code) {
+                case 'ArrowUp':
+                case 'KeyW':
+                    moveForward = false;
+                    break;
+                case 'ArrowLeft':
+                case 'KeyA':
+                    moveLeft = false;
+                    break;
+                case 'ArrowDown':
+                case 'KeyS':
+                    moveBackward = false;
+                    break;
+                case 'ArrowRight':
+                case 'KeyD':
+                    moveRight = false;
+                    break;
+            }
+        };
+
+        document.addEventListener('keydown', onKeyDown);
+        document.addEventListener('keyup', onKeyUp);
+
+        // Click to lock pointer
+        document.addEventListener('click', () => {
+            controls.lock();
+        });
+
+        controls.addEventListener('lock', () => {
+            // Pointer locked
+        });
+
+        controls.addEventListener('unlock', () => {
+            // Pointer unlocked
+        });
 
         // Room dimensions
         const roomWidth = 8;
         const roomHeight = 4;
         const roomDepth = 8;
+        const roomHalfWidth = roomWidth / 2;
+        const roomHalfDepth = roomDepth / 2;
 
         // Create room walls
         function createRoom() {
@@ -239,7 +304,46 @@
         // Animation loop
         function animate() {
             requestAnimationFrame(animate);
-            controls.update();
+
+            if (controls.isLocked) {
+                // Calculate movement direction
+                direction.z = Number(moveForward) - Number(moveBackward);
+                direction.x = Number(moveRight) - Number(moveLeft);
+                direction.normalize();
+
+                // Apply movement
+                if (moveForward || moveBackward) {
+                    velocity.z = direction.z * moveSpeed;
+                } else {
+                    velocity.z = 0;
+                }
+
+                if (moveLeft || moveRight) {
+                    velocity.x = direction.x * moveSpeed;
+                } else {
+                    velocity.x = 0;
+                }
+
+                // Move camera
+                controls.moveRight(-velocity.x);
+                controls.moveForward(-velocity.z);
+
+                // Boundary checks
+                const pos = camera.position;
+
+                // X boundaries
+                if (pos.x < -roomHalfWidth + 0.5) pos.x = -roomHalfWidth + 0.5;
+                if (pos.x > roomHalfWidth - 0.5) pos.x = roomHalfWidth - 0.5;
+
+                // Z boundaries
+                if (pos.z < -roomHalfDepth + 0.5) pos.z = -roomHalfDepth + 0.5;
+                if (pos.z > roomHalfDepth - 0.5) pos.z = roomHalfDepth - 0.5;
+
+                // Y boundaries (keep at eye level)
+                if (pos.y < 1.6) pos.y = 1.6;
+                if (pos.y > roomHeight) pos.y = roomHeight;
+            }
+
             renderer.render(scene, camera);
         }
 

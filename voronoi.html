@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Voronoi Diagram</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+        }
+        #info {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 15px;
+            border-radius: 5px;
+            pointer-events: none;
+        }
+        #info h1 {
+            font-size: 18px;
+            margin-bottom: 5px;
+        }
+        #info p {
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div id="info">
+        <h1>3D Voronoi Diagram</h1>
+        <p>Interactive visualization with random heights</p>
+    </div>
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // Scene setup
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1a1a2e);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(30, 25, 30);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        // Controls
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.5;
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0x404040, 0.5);
+        scene.add(ambientLight);
+
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+        directionalLight.position.set(20, 30, 20);
+        directionalLight.castShadow = true;
+        directionalLight.shadow.mapSize.width = 2048;
+        directionalLight.shadow.mapSize.height = 2048;
+        scene.add(directionalLight);
+
+        const pointLight1 = new THREE.PointLight(0x4488ff, 0.8, 50);
+        pointLight1.position.set(-15, 15, -15);
+        scene.add(pointLight1);
+
+        const pointLight2 = new THREE.PointLight(0xff4488, 0.8, 50);
+        pointLight2.position.set(15, 15, 15);
+        scene.add(pointLight2);
+
+        // Voronoi diagram parameters
+        const gridSize = 15;
+        const cellSize = 3;
+        const numPoints = gridSize * gridSize;
+
+        // Generate random points
+        const points = [];
+        const colors = [];
+        const heights = [];
+
+        for (let i = 0; i < numPoints; i++) {
+            const x = (Math.random() - 0.5) * gridSize * cellSize;
+            const y = Math.random() * gridSize * cellSize * 0.5;
+            const z = (Math.random() - 0.5) * gridSize * cellSize;
+            points.push(new THREE.Vector3(x, y, z));
+            
+            // Random color based on height
+            const height = y / (gridSize * cellSize * 0.5);
+            const color = new THREE.Color();
+            color.setHSL(0.6 + height * 0.4, 0.8, 0.5 + height * 0.3);
+            colors.push(color);
+            
+            heights.push(height);
+        }
+
+        // Create Voronoi cells using instanced mesh
+        const geometry = new THREE.BoxGeometry(cellSize * 0.9, 1, cellSize * 0.9);
+        const material = new THREE.MeshStandardMaterial({
+            roughness: 0.3,
+            metalness: 0.2
+        });
+
+        const instancedMesh = new THREE.InstancedMesh(geometry, material, numPoints);
+        instancedMesh.castShadow = true;
+        instancedMesh.receiveShadow = true;
+
+        const dummy = new THREE.Object3D();
+        const color = new THREE.Color();
+
+        for (let i = 0; i < numPoints; i++) {
+            const point = points[i];
+            const height = heights[i];
+            const colorObj = colors[i];
+
+            dummy.position.copy(point);
+            dummy.scale.set(1, height * 3 + 0.5, 1);
+            dummy.updateMatrix();
+
+            instancedMesh.setMatrixAt(i, dummy.matrix);
+            instancedMesh.setColorAt(i, colorObj);
+        }
+
+        scene.add(instancedMesh);
+
+        // Add ground plane
+        const groundGeometry = new THREE.PlaneGeometry(gridSize * cellSize * 2, gridSize * cellSize * 2);
+        const groundMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0x0a0a1a,
+            roughness: 0.8,
+            metalness: 0.1
+        });
+        const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = -0.5;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Add grid helper
+        const gridHelper = new THREE.GridHelper(
+            gridSize * cellSize * 2, 
+            gridSize * 2, 
+            0x444466, 
+            0x222244
+        );
+        gridHelper.position.y = -0.4;
+        scene.add(gridHelper);
+
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Stop auto-rotation on user interaction
+        controls.addEventListener('start', () => {
+            controls.autoRotate = false;
+        });
+    </script>
+</body>
+</html>
